@@ -20,12 +20,25 @@ CAPITALS = {
     "중국": "베이징",
 }
 
+PLANETS = {
+    "수성": 1,
+    "금성": 2,
+    "지구": 3,
+    "화성": 4,
+    "목성": 5,
+    "토성": 6,
+    "천왕성": 7,
+    "해왕성": 8,
+}
+
 # '한국 수도는 어디야?'와 같은 짧은 질문 형식만 받습니다.
 CAPITAL_QUESTION = re.compile(
     r"(대한민국|한국|미국|일본|중국)(?:\s*의)?\s*수도"
     r"(?:\s*[는가])?\s*(?:어디(?:야|예요|인가요|입니까|인지\s*알려\s*줘)?|"
     r"뭐(?:야|예요|죠)?|알려\s*줘)?\s*[?!.]*"
 )
+
+PLANET_QUESTION = re.compile(r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)(?:은|는)")
 
 
 class Question(BaseModel):
@@ -34,9 +47,19 @@ class Question(BaseModel):
 
 @app.post("/chat")
 def chat(data: Question):
-    match = CAPITAL_QUESTION.fullmatch(data.question.strip())
-    if match:
-        country = match.group(1)
+    question = data.question.strip()
+
+    capital_match = CAPITAL_QUESTION.fullmatch(question)
+
+    if capital_match:
+        country = capital_match.group(1)
         return {"answer": f"{CAPITALS[country]}입니다."}
+
+    planet_match = PLANET_QUESTION.match(question)
+
+    if planet_match:
+        planet = planet_match.group(1)
+
+        return {"answer": f"{planet_match.group(0)} {PLANETS[planet]}번째 행성입니다."}
 
     return {"answer": "해당 정보가 없습니다."}
