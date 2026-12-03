@@ -101,7 +101,7 @@ function App() {
                     style={{ flex: 1, minWidth: 0 }}
                 />
                 <button disabled={sending} type="submit">
-                    {sending ? "응답 대기 중" : "보내기"}
+                    <span className="text">{sending ? "응답 대기 중" : "보내기"}</span>
                 </button>
             </form>
         </main>
