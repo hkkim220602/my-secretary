@@ -1,27 +1,48 @@
+---------------------------------------------
 # 내비서 생성
+
 git init
 git add .
 git remote add origin https://github.com/hkkim220602/my-secretary.git
 git branch -M main
 git push -u origin main
 git remote -v
-
+---------------------------------------------
 [backend]
-(가상 환경 설치)
+# Conda 버전 확인
+conda --version
+
+# Conda 가상환경 목록 확인
+conda env list
+
+# Python 버전 확인
+python --version
+
+# Python 설치 경로 확인
+which python
+
+# pip 버전 확인
+python -m pip --version
+
+# Git 버전 확인
+git --version
+---------------------------------------------
+# 가상 환경 설치
 python -m venv venv
 
-(가상 환경 실행)
-source venv/Scripts/activate 
-
-touch ~/.bashrc
-code ~/.bashrc
-
-[backend 내부에 .bashrc 생성]
+# backend 내부에 .bashrc 생성
 cd /d/dev/my-secretary/backend
 touch .bashrc
 code .bashrc
 
-[실행]
+# 가상 환경 실행
 source .bashrc
 
 activate
+
+# 백엔드서버 실행
+python -m uvicorn main:app --host 127.0.0.1 --port 8080 --reload
+---------------------------------------------
+# 프론트엔드 서버 실행
+npm run dev
+---------------------------------------------
