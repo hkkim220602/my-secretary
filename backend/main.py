@@ -49,7 +49,7 @@ class Question(BaseModel):
 def chat(data: Question):
     question = data.question.strip()
 
-    capital_match = CAPITAL_QUESTION.fullmatch(question)
+    capital_match = CAPITAL_QUESTION.match(question)
 
     if capital_match:
         country = capital_match.group(1)
