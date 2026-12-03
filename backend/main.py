@@ -100,9 +100,9 @@ PLANETS = load_markdown("planets.md")
 CURRENCIES = load_markdown("currencies.md")
 
 # Markdown 데이터 로딩 확인
-print("CAPITALS:", CAPITALS)
-print("PLANETS:", PLANETS)
-print("CURRENCIES:", CURRENCIES)
+# print("CAPITALS:", CAPITALS)
+# print("PLANETS:", PLANETS)
+# print("CURRENCIES:", CURRENCIES)
 # ========================================
 # 정규표현식 자동 생성
 # ========================================
@@ -193,12 +193,12 @@ def chat(data: Question):
     planet_intent = PLANET_INTENT.search(question)
 
     # 검색 결과 디버깅
-    print("질문:", question)
-    print("국가 검색:", country_match)
-    print("행성 검색:", planet_match)
-    print("수도 의도:", capital_intent)
-    print("통화 의도:", currency_intent)
-    print("행성 의도:", planet_intent)
+    # print("질문:", question)
+    # print("국가 검색:", country_match)
+    # print("행성 검색:", planet_match)
+    # print("수도 의도:", capital_intent)
+    # print("통화 의도:", currency_intent)
+    # print("행성 의도:", planet_intent)
 
     # 국가 정보 검색
     if country_match:
