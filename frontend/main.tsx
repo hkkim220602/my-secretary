@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { createRoot } from "react-dom/client";
 
 type Message = { role: string; text: string };
@@ -18,7 +18,7 @@ function App() {
     if (panel) panel.scrollTop = panel.scrollHeight;
   }, [messages, sending]);
 
-  async function sendQuestion(event: FormEvent<HTMLFormElement>) {
+  async function sendQuestion(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
     if (!text || sending) return;
