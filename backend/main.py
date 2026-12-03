@@ -38,7 +38,7 @@ CAPITAL_QUESTION = re.compile(
     r"뭐(?:야|예요|죠)?|알려\s*줘)?\s*[?!.]*"
 )
 
-PLANET_QUESTION = re.compile(r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)(?:은|는)")
+PLANET_QUESTION = re.compile(r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)(?:은|는)?")
 
 
 class Question(BaseModel):
