@@ -1,4 +1,13 @@
 ---------------------------------------------
+아나콘다 설치
+
+[환경변수 설정]
+win + R
+sysdm.cpl ,3
+---
+
+---
+
 # 내비서 생성
 
 git init
@@ -7,6 +16,7 @@ git remote add origin https://github.com/hkkim220602/my-secretary.git
 git branch -M main
 git push -u origin main
 git remote -v
+
 ---
 
 ---

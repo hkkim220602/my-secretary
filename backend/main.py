@@ -1,105 +1,243 @@
+# 정규표현식을 이용한 문자열 검색 및 패턴 분석
 import re
 
+# 파일 및 디렉토리 경로 관리
+from pathlib import Path
+
+# FastAPI 웹 API 프레임워크
 from fastapi import FastAPI
+
+# CORS 통신 설정
 from fastapi.middleware.cors import CORSMiddleware
+
+# 요청 데이터 모델 및 유효성 검증
 from pydantic import BaseModel
 
+# FastAPI 애플리케이션 생성
 app = FastAPI()
 
+
+# CORS 미들웨어 설정
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    ],
     allow_methods=["POST"],
     allow_headers=["Content-Type"],
 )
 
-# 국가별 수도
-CAPITALS = {
-    "한국": "서울",
-    "대한민국": "서울",
-    "미국": "워싱턴 D.C.",
-    "일본": "도쿄",
-    "중국": "베이징",
-    "영국": "런던",
-}
 
-# 태양계 행성
-PLANETS = {
-    "수성": 1,
-    "금성": 2,
-    "지구": 3,
-    "화성": 4,
-    "목성": 5,
-    "토성": 6,
-    "천왕성": 7,
-    "해왕성": 8,
-}
+# 프로젝트 최상위 경로
+BASE_DIR = Path(__file__).resolve().parent.parent
 
-# 국가별 통화
-CURRENCIES = {
-    "한국": "원",
-    "대한민국": "원",
-    "미국": "달러",
-    "일본": "엔",
-    "중국": "위안",
-    "영국": "파운드",
-}
+# Markdown 데이터 경로
+DOCS_DIR = BASE_DIR / "docs" / "RFP"
 
-# 수도 검색
-CAPITAL_QUESTION = re.compile(r"(대한민국|한국|미국|일본|중국|영국)" r"(?:\s*의)?\s*수도")
 
-# 행성 검색
-PLANET_QUESTION = re.compile(r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)" r"(?:은|는)?")
+# ========================================
+# Markdown 데이터 로딩
+# ========================================
 
-# 통화 검색
-CURRENCIES_QUESTION = re.compile(r"(대한민국|한국|미국|일본|중국|영국)" r"(?:\s*의)?\s*통화")
 
-# 국가 이름 검색
-COUNTRY_QUESTION = re.compile(r"(대한민국|한국|미국|일본|중국|영국)" r"(?:은|는)?")
+def load_markdown(filename: str) -> dict:
+    file_path = DOCS_DIR / filename
+    content = file_path.read_text(encoding="utf-8")
+
+    result = {}
+    header_found = False
+
+    for line in content.splitlines():
+        line = line.strip()
+
+        # Markdown 테이블이 아닌 경우 제외
+        if not line.startswith("|"):
+            header_found = False
+            continue
+
+        # 테이블 열 분리
+        columns = [column.strip() for column in line.strip("|").split("|")]
+
+        # 2열 테이블만 처리
+        if len(columns) != 2:
+            continue
+
+        key, value = columns
+
+        # 테이블 구분선 제외
+        if all(re.fullmatch(r":?-+:?", column) for column in columns):
+            continue
+
+        # 첫 번째 행은 테이블 헤더로 처리
+        if not header_found:
+            header_found = True
+            continue
+
+        # 빈 데이터 제외
+        if not key or not value:
+            continue
+
+        # 숫자 데이터 변환
+        if value.isdecimal():
+            value = int(value)
+
+        # 딕셔너리 저장
+        result[key] = value
+
+    if not result:
+        raise ValueError(f"검색 데이터가 없습니다: {file_path}")
+
+    return result
+
+
+# ========================================
+# 지식 데이터 연결
+# ========================================
+
+CAPITALS = load_markdown("capitals.md")
+PLANETS = load_markdown("planets.md")
+CURRENCIES = load_markdown("currencies.md")
+
+# Markdown 데이터 로딩 확인
+print("CAPITALS:", CAPITALS)
+print("PLANETS:", PLANETS)
+print("CURRENCIES:", CURRENCIES)
+# ========================================
+# 정규표현식 자동 생성
+# ========================================
+
+
+def create_pattern(data: dict) -> str:
+    keys = sorted(data.keys(), key=len, reverse=True)
+
+    return "|".join(map(re.escape, keys))
+
+
+# 국가명 검색 패턴
+COUNTRY_PATTERN = re.compile(create_pattern({**CAPITALS, **CURRENCIES}))
+
+# 행성명 검색 패턴
+PLANET_PATTERN = re.compile(create_pattern(PLANETS))
+
+
+# ========================================
+# 질문 의도 검색 패턴
+# ========================================
+
+# 수도 관련 키워드
+CAPITAL_INTENT = re.compile(
+    r"수도|capital",
+    re.IGNORECASE,
+)
+
+# 통화 관련 키워드
+CURRENCY_INTENT = re.compile(
+    r"통화|화폐|돈|currency",
+    re.IGNORECASE,
+)
+
+# 행성 순서 관련 키워드
+PLANET_INTENT = re.compile(
+    r"순서|몇\s*번째|번째|위치",
+    re.IGNORECASE,
+)
+
+
+# ========================================
+# 질문 문자열 정규화
+# ========================================
+
+
+def normalize_question(question: str) -> str:
+
+    # 앞뒤 공백 제거
+    question = question.strip()
+
+    # 불필요한 문장부호 제거
+    question = re.sub(r"[?!.,]+", " ", question)
+
+    # 연속된 공백을 하나로 변경
+    question = re.sub(r"\s+", " ", question)
+
+    return question.strip()
+
+
+# ========================================
+# 요청 데이터 모델
+# ========================================
 
 
 class Question(BaseModel):
     question: str
 
 
+# ========================================
+# 챗봇 API
+# ========================================
+
+
 @app.post("/chat")
 def chat(data: Question):
-    question = data.question.strip()
 
-    # 수도 검색
-    capital_match = CAPITAL_QUESTION.match(question)
+    # 질문 문자열 정규화
+    question = normalize_question(data.question)
 
-    if capital_match:
-        country = capital_match.group(1)
+    # 국가 및 행성 검색
+    country_match = COUNTRY_PATTERN.search(question)
+    planet_match = PLANET_PATTERN.search(question)
 
-        return {"answer": f"{CAPITALS[country]}입니다."}
+    # 질문 의도 검색
+    capital_intent = CAPITAL_INTENT.search(question)
+    currency_intent = CURRENCY_INTENT.search(question)
+    planet_intent = PLANET_INTENT.search(question)
 
-    # 행성 검색
-    planet_match = PLANET_QUESTION.match(question)
+    # 검색 결과 디버깅
+    print("질문:", question)
+    print("국가 검색:", country_match)
+    print("행성 검색:", planet_match)
+    print("수도 의도:", capital_intent)
+    print("통화 의도:", currency_intent)
+    print("행성 의도:", planet_intent)
 
-    if planet_match:
-        planet = planet_match.group(1)
-        particle = "는" if planet == "지구" else "은"
-
-        return {"answer": f"{planet}{particle} {PLANETS[planet]}번째 행성입니다."}
-
-    # 통화 검색
-    currencies_match = CURRENCIES_QUESTION.match(question)
-
-    if currencies_match:
-        country = currencies_match.group(1)
-
-        return {"answer": f"{CURRENCIES[country]}입니다."}
-
-    # 국가 종합 정보 검색
-    country_match = COUNTRY_QUESTION.fullmatch(question)
-
+    # 국가 정보 검색
     if country_match:
-        country = country_match.group(1)
+
+        country = country_match.group(0)
+
         capital = CAPITALS.get(country, "정보 없음")
         currency = CURRENCIES.get(country, "정보 없음")
 
-        return {"answer": f"{country}의 수도는 {capital}, 통화는 {currency}입니다."}
+        # 수도와 통화를 동시에 질문
+        if capital_intent and currency_intent:
+            return {"answer": (f"{country}의 수도는 {capital}, " f"통화는 {currency}입니다.")}
+
+        # 수도 질문
+        if capital_intent:
+            return {"answer": f"{capital}입니다."}
+
+        # 통화 질문
+        if currency_intent:
+            return {"answer": f"{currency}입니다."}
+
+        # 국가 이름만 검색
+        if question in (country, country + "은", country + "는"):
+            return {"answer": (f"{country}의 수도는 {capital}, " f"통화는 {currency}입니다.")}
+
+    # 행성 정보 검색
+    if planet_match:
+
+        planet = planet_match.group(0)
+
+        # 한글 받침 여부에 따라 조사 자동 결정
+        particle = "은" if (ord(planet[-1]) - ord("가")) % 28 else "는"
+
+        # 행성 이름 또는 순서 질문
+        if planet_intent or question in (
+            planet,
+            planet + particle,
+        ):
+            return {"answer": (f"{planet}{particle} " f"{PLANETS[planet]}번째 행성입니다.")}
 
     # 검색 결과 없음
     return {"answer": "해당 정보가 없습니다."}
