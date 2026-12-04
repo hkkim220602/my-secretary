@@ -241,3 +241,9 @@ def chat(data: Question):
 
     # 검색 결과 없음
     return {"answer": "해당 정보가 없습니다."}
+
+
+# 백엔드 서버 상태 확인
+@app.get("/health")
+def health_check():
+    return {"status": "success", "message": "백엔드 서버가 정상적으로 연결되었습니다."}

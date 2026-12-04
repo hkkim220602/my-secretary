@@ -1,18 +1,14 @@
 import { defineConfig, type Plugin } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import * as sass from "sass";
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, fileURLToPath } from "node:url";
 
-/**
- * .postcss 확장자에 SCSS 문법 적용
- */
-function postcssScss(): Plugin {
+function postcssScss(isBuild: boolean): Plugin {
     return {
         name: "postcss-scss",
-
         enforce: "pre",
-
         async transform(code, id) {
             // .postcss 파일만 처리
             const filename = id.split("?")[0];
@@ -24,12 +20,18 @@ function postcssScss(): Plugin {
             // SCSS 컴파일
             const result = await sass.compileStringAsync(code, {
                 syntax: "scss",
-
                 url: pathToFileURL(filename),
-
                 loadPaths: [dirname(filename)],
 
-                style: "expanded",
+                // 개발 환경: CSS 원본 가독성 유지
+                // 운영 환경: CSS 압축
+                style: isBuild ? "compressed" : "expanded",
+
+                // 개발 환경에서만 소스맵 생성
+                sourceMap: !isBuild,
+
+                // 개발 환경에서만 원본 소스 포함
+                sourceMapIncludeSources: !isBuild,
 
                 // .postcss 파일을 SCSS 모듈로 불러오기
                 importers: [
@@ -43,7 +45,6 @@ function postcssScss(): Plugin {
 
                             return new URL(url, base);
                         },
-
                         async load(url) {
                             return {
                                 contents: await readFile(url, "utf-8"),
@@ -57,33 +58,42 @@ function postcssScss(): Plugin {
             // SCSS 의존 파일 변경 감지
             for (const url of result.loadedUrls) {
                 if (url.protocol === "file:") {
-                    this.addWatchFile(decodeURIComponent(url.pathname).replace(/^\/([A-Za-z]:)/, "$1"));
+                    this.addWatchFile(fileURLToPath(url));
                 }
             }
 
+            // Sass 소스맵을 Vite 호환 형식으로 변환
+            const sourceMap =
+                !isBuild && result.sourceMap
+                    ? {
+                          ...result.sourceMap,
+                          version: Number(result.sourceMap.version),
+                      }
+                    : null;
+
+            // 변환 결과 반환
             return {
                 code: result.css,
-                map: null,
+                map: sourceMap,
             };
         },
     };
 }
 
 /**
- * 빌드된 CSS를 HTML의 style 태그 내부에 삽입
+ * 운영 빌드 시 CSS를 HTML의 style 태그 내부에 삽입
  */
 function inlineCss(): Plugin {
     return {
         name: "inline-css",
 
+        // 운영 빌드에서만 실행
         apply: "build",
-
         enforce: "post",
-
         generateBundle: {
             order: "post",
-
             handler(_, bundle) {
+                // 빌드된 CSS 파일 검색
                 const cssFiles = Object.entries(bundle).filter(
                     ([filename, asset]) => filename.endsWith(".css") && asset.type === "asset"
                 );
@@ -108,9 +118,8 @@ function inlineCss(): Plugin {
                     // 기존 CSS link 태그 제거
                     html = html.replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi, "");
 
-                    // head 내부에 CSS 삽입
+                    // head 내부에 압축된 CSS 삽입
                     html = html.replace("</head>", () => `<style>${css}</style>\n</head>`);
-
                     asset.source = html;
                 }
 
@@ -124,32 +133,49 @@ function inlineCss(): Plugin {
 }
 
 /**
- * Vite 설정
+ * Vite 환경별 설정
  */
-export default defineConfig({
-    plugins: [postcssScss(), inlineCss()],
+export default defineConfig(({ command }) => {
+    const isBuild = command === "build";
 
-    server: {
-        host: "127.0.0.1",
+    return {
+        plugins: [tailwindcss(), postcssScss(isBuild), inlineCss()],
+        resolve: {
+            alias: {
+                "@": fileURLToPath(new URL(".", import.meta.url)),
+            },
+        },
+        css: {
+            devSourcemap: !isBuild,
+        },
+        server: {
+            host: "127.0.0.1",
+            port: 5173,
+            strictPort: true,
+            proxy: {
+                "/api": {
+                    target: "http://127.0.0.1:8000",
+                    changeOrigin: true,
+                    ws: true,
+                    rewrite: (path) => path.replace(/^\/api(?=\/|$)/, ""),
+                },
+            },
+        },
+        build: {
+            outDir: "dist",
+            cssCodeSplit: false,
+            cssMinify: true,
+            minify: true,
+            sourcemap: false,
+            rolldownOptions: {
+                onwarn(warning, warn) {
+                    if (warning.code === "MODULE_LEVEL_DIRECTIVE") {
+                        return;
+                    }
 
-        port: 5173,
-
-        strictPort: true,
-    },
-
-    build: {
-        outDir: "dist",
-
-        // CSS 단일 파일로 통합
-        cssCodeSplit: false,
-
-        // CSS 압축
-        cssMinify: true,
-
-        // JavaScript 압축
-        minify: true,
-
-        // 원본 소스맵 생성 방지
-        sourcemap: false,
-    },
+                    warn(warning);
+                },
+            },
+        },
+    };
 });

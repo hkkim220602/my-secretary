@@ -6,7 +6,10 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
-  "include": ["main.tsx"]
+  "include": ["main.tsx", "Chat.tsx", "vite-env.d.ts", "components", "lib"]
 }
