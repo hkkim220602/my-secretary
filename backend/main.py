@@ -22,14 +22,14 @@ from fastapi.middleware.cors import CORSMiddleware
 # 요청 데이터 모델 및 유효성 검증
 from pydantic import BaseModel
 
+# 날짜 및 시간 관리
+from datetime import datetime, timezone, timedelta
+
 # 환경 변수 로딩 (.env)
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-SUPABASE_KEY = (
-    os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
-    or os.getenv("SUPABASE_SECRET_KEY", "").strip()
-)
+SUPABASE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip() or os.getenv("SUPABASE_SECRET_KEY", "").strip()
 
 # FastAPI 애플리케이션 생성
 app = FastAPI()
@@ -211,6 +211,11 @@ async def login(data: LoginRequest):
             detail="이메일과 비밀번호를 모두 입력해 주세요.",
         )
 
+    # 프론트에서 넘어온 이메일과 진입시간을 작성하는 로그
+    kst = timezone(timedelta(hours=9))
+    login_time = datetime.now(kst).strftime("%Y-%m-%d %H:%M:%S")
+    print(f"[LOGIN] 이메일: {email} | 진입시간: {login_time} (KST)")
+
     if not SUPABASE_URL or not SUPABASE_KEY:
         raise HTTPException(
             status_code=500,
@@ -246,7 +251,7 @@ async def login(data: LoginRequest):
         elif error_code == "user_banned":
             detail = "사용이 제한된 계정입니다."
         elif response.status_code in (400, 401, 403, 422):
-            detail = "이메일 또는 비밀번호가 올바르지 않습니다."
+            detail = "이메일 또는 비밀번호가 올바르지 않거나 승인되지 않는 계정입니다."
         else:
             detail = "Supabase 인증 요청이 거부되었습니다."
 
