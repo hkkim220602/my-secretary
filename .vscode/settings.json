@@ -28,5 +28,6 @@
 
     "scss.completion.triggerPropertyValueCompletion": true,
 
-    "scss.completion.completePropertyWithSemicolon": true
+    "scss.completion.completePropertyWithSemicolon": true,
+    "python.terminal.useEnvFile": true
 }

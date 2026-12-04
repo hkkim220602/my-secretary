@@ -2,8 +2,12 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 
 type Message = { role: string; text: string };
 type ChatResponse = { answer: string };
+type ChatProps = {
+    userEmail?: string;
+    onLogout?: () => void;
+};
 
-export function Chat() {
+export function Chat({ userEmail, onLogout }: ChatProps) {
     // getter, setter
     const [question, setQuestion] = useState("");
     const [messages, setMessages] = useState<Message[]>([]); // ([]) 비어있는 칸은 커서의 깜빡이 유효
@@ -60,8 +64,18 @@ export function Chat() {
                 fontFamily: "system-ui, sans-serif",
             }}
         >
-            <div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBlock: 8 }}>
                 <span className="text">내비서</span>
+                {userEmail && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+                        <span>{userEmail}</span>
+                        {onLogout && (
+                            <button type="button" onClick={onLogout}>
+                                로그아웃
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
             <section
                 ref={conversation}

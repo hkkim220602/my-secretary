@@ -1,17 +1,35 @@
+# 운영체제 환경 변수 조회
+import os
+
 # 정규표현식을 이용한 문자열 검색 및 패턴 분석
 import re
 
 # 파일 및 디렉토리 경로 관리
 from pathlib import Path
 
-# FastAPI 웹 API 프레임워크
-from fastapi import FastAPI
+# HTTP 비동기 클라이언트
+import httpx
+
+# .env 파일 환경 변수 로딩
+from dotenv import load_dotenv
+
+# FastAPI 웹 API 프레임워크 및 예외 처리
+from fastapi import FastAPI, HTTPException
 
 # CORS 통신 설정
 from fastapi.middleware.cors import CORSMiddleware
 
 # 요청 데이터 모델 및 유효성 검증
 from pydantic import BaseModel
+
+# 환경 변수 로딩 (.env)
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = (
+    os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
+    or os.getenv("SUPABASE_SECRET_KEY", "").strip()
+)
 
 # FastAPI 애플리케이션 생성
 app = FastAPI()
@@ -24,8 +42,8 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:5173",
     ],
-    allow_methods=["POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -170,6 +188,92 @@ def normalize_question(question: str) -> str:
 
 class Question(BaseModel):
     question: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+# ========================================
+# Supabase 로그인 인증 API
+# ========================================
+
+
+@app.post("/login")
+async def login(data: LoginRequest):
+    email = data.email.strip()
+    password = data.password
+
+    if not email or not password:
+        raise HTTPException(
+            status_code=400,
+            detail="이메일과 비밀번호를 모두 입력해 주세요.",
+        )
+
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise HTTPException(
+            status_code=500,
+            detail="Supabase 환경 변수가 설정되지 않았습니다.",
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(
+                f"{SUPABASE_URL}/auth/v1/token?grant_type=password",
+                headers={
+                    "apikey": SUPABASE_KEY,
+                    "Content-Type": "application/json",
+                },
+                json={"email": email, "password": password},
+            )
+    except httpx.HTTPError:
+        raise HTTPException(
+            status_code=502,
+            detail="Supabase 인증 서버에 연결할 수 없습니다.",
+        )
+
+    if response.status_code != 200:
+        try:
+            error_data = response.json()
+        except ValueError:
+            error_data = {}
+
+        error_code = error_data.get("error_code") or error_data.get("error")
+
+        if error_code == "email_not_confirmed":
+            detail = "이메일 인증이 완료되지 않았습니다."
+        elif error_code == "user_banned":
+            detail = "사용이 제한된 계정입니다."
+        elif response.status_code in (400, 401, 403, 422):
+            detail = "이메일 또는 비밀번호가 올바르지 않습니다."
+        else:
+            detail = "Supabase 인증 요청이 거부되었습니다."
+
+        raise HTTPException(status_code=401, detail=detail)
+
+    try:
+        payload = response.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=502,
+            detail="Supabase 응답 형식이 올바르지 않습니다.",
+        )
+
+    access_token = payload.get("access_token")
+    user = payload.get("user") if isinstance(payload.get("user"), dict) else None
+    user_email = user.get("email") if user else None
+
+    if not access_token or not user_email or user_email.lower() != email.lower():
+        raise HTTPException(
+            status_code=401,
+            detail="Supabase 로그인 승인 확인에 실패했습니다.",
+        )
+
+    return {
+        "email": user_email,
+        "access_token": access_token,
+    }
 
 
 # ========================================

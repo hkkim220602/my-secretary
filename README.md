@@ -65,7 +65,7 @@ activate
 
 # 백엔드서버 실행
 
-python -m uvicorn main:app --host 127.0.0.1 --port 8080 --reload
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 
 # 프론트엔드 서버 실행
 
@@ -78,8 +78,10 @@ conda init powershell
 & "$(conda info --base)\shell\condabin\conda-hook.ps1"
 conda activate venv
 conda env list
+source venv/Scripts/activate
+
 python -m pip install -r requirements.txt
-python -m uvicorn main:app --host 127.0.0.1 --port 8080 --reload
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 
 cd frontend
 npm ci
